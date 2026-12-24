@@ -56,6 +56,15 @@ fn attach_parent_console() {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn needs_legacy_dmabuf_workaround(version: &str) -> bool {
+    let mut parts = version.split('.');
+    let major = parts.next().and_then(|part| part.parse::<u32>().ok());
+    let minor = parts.next().and_then(|part| part.parse::<u32>().ok());
+
+    matches!((major, minor), (Some(major), Some(minor)) if (major, minor) < (2, 54))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Every environment tweak below is about the GTK/WebKit stack the webview
@@ -65,10 +74,14 @@ pub fn run() {
         // Use xdg-desktop-portal for file dialogs (native KDE/GNOME picker)
         std::env::set_var("GTK_USE_PORTAL", "1");
 
-        // Workaround for WebKitGTK 2.40+ EGL_BAD_PARAMETER on Arch/CachyOS/
-        // Fedora and NVIDIA setups. Disables the DMA-BUF renderer that breaks
-        // on many Linux GPU stacks. Respect an explicit user override.
-        if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        // Older WebKitGTK versions can hit EGL_BAD_PARAMETER with DMA-BUF.
+        // From 2.54, disabling it can leave transparent windows partly unpainted.
+        // Check the loaded library before creating the webview and let an
+        // explicit user override take precedence.
+        if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none()
+            && tauri::webview_version()
+                .is_ok_and(|version| needs_legacy_dmabuf_workaround(&version))
+        {
             std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
         }
 
@@ -351,6 +364,16 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_dmabuf_workaround_keeps_the_webkitgtk_254_renderer_default() {
+        assert!(needs_legacy_dmabuf_workaround("2.52.5"));
+        assert!(!needs_legacy_dmabuf_workaround("2.54.0"));
+        assert!(!needs_legacy_dmabuf_workaround("2.54.3"));
+        assert!(!needs_legacy_dmabuf_workaround("3.0.0"));
+        assert!(!needs_legacy_dmabuf_workaround("unknown"));
+    }
 
     /// Regenerates `src/bindings.ts`; commit the result with any command or
     /// type change so the frontend stays in sync.

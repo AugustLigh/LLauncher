@@ -386,7 +386,9 @@ Actions runs the same script and publishes the result.
 
 **Black screen / blank window on launch (AppImage)**
 
-Recent AppImages bundle the GIO TLS module and disable the WebKit DMA-BUF renderer automatically. If you still hit a black screen (or are on an older release):
+Recent AppImages bundle the GIO TLS module. On Linux, the launcher automatically
+disables the DMA-BUF renderer only with WebKitGTK versions older than 2.54.
+If you still hit a black screen (or are on an older release):
 
 ```bash
 # Install glib-networking (Arch/CachyOS: pacman -S glib-networking)
