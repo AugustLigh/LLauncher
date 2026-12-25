@@ -143,4 +143,9 @@ export default {
   recommendedBuild: "Versión recomendada",
   gameSpace: "Archivos del juego",
   transferBusy: "Espera a que termine la operación actual.",
+  server: "Servidor",
+  serverGlobal: "Global",
+  serverCn: "CN Oficial",
+  contentSource: "Fuente de noticias y comunidad",
+  contentSourceCnHint: "El contenido de CN Oficial siempre se muestra en chino simplificado.",
 };

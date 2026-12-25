@@ -142,4 +142,9 @@ export default {
   recommendedBuild: "เวอร์ชันที่แนะนำ",
   gameSpace: "ไฟล์เกม",
   transferBusy: "โปรดรอจนกว่าการดำเนินการปัจจุบันจะเสร็จสิ้น",
+  server: "เซิร์ฟเวอร์",
+  serverGlobal: "โกลบอล",
+  serverCn: "จีน (CN)",
+  contentSource: "แหล่งข่าวสารและชุมชน",
+  contentSourceCnHint: "เนื้อหาของเซิร์ฟเวอร์จีน (CN) จะแสดงเป็นภาษาจีนตัวย่อเสมอ",
 };

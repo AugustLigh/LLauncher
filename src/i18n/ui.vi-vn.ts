@@ -142,4 +142,9 @@ export default {
   recommendedBuild: "Bản dựng đề xuất",
   gameSpace: "Các tệp của trò chơi",
   transferBusy: "Vui lòng đợi hoạt động hiện tại kết thúc.",
+  server: "Máy chủ",
+  serverGlobal: "Quốc tế",
+  serverCn: "Trung Quốc (CN)",
+  contentSource: "Nguồn tin tức & cộng đồng",
+  contentSourceCnHint: "Nội dung máy chủ Trung Quốc (CN) luôn hiển thị bằng tiếng Trung giản thể.",
 };

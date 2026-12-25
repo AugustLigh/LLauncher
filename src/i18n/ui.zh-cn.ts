@@ -143,4 +143,9 @@ export default {
   recommendedBuild: "推荐版本",
   gameSpace: "游戏文件",
   transferBusy: "请等待当前操作完成。",
+  server: "服务器",
+  serverGlobal: "国际服",
+  serverCn: "国服",
+  contentSource: "资讯与社区来源",
+  contentSourceCnHint: "国服资讯和社区内容始终以简体中文显示。",
 };

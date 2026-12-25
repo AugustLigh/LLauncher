@@ -143,4 +143,9 @@ export default {
   recommendedBuild: "권장 빌드",
   gameSpace: "게임 파일",
   transferBusy: "현재 작업이 완료될 때까지 기다리십시오.",
+  server: "서버",
+  serverGlobal: "글로벌",
+  serverCn: "중국 공식",
+  contentSource: "뉴스 및 커뮤니티 소스",
+  contentSourceCnHint: "중국 공식 콘텐츠는 항상 간체 중국어로 표시됩니다.",
 };
