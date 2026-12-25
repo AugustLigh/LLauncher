@@ -5,6 +5,9 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
 export const taskActive = (task?: Transfer | null) =>
   task ? ["running", "pausing", "cancelling"].includes(task.status) : false;
 
+export const gameTaskForDir = (task: Transfer | undefined, dir?: string) =>
+  task && (!task.game_dir || task.game_dir === dir || taskActive(task)) ? task : null;
+
 const isBusy = (tasks: Record<string, Transfer>) =>
   Object.values(tasks).some(taskActive);
 

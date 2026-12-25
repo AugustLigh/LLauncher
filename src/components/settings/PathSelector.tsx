@@ -8,6 +8,7 @@ export interface PathSelectorProps {
   value?: string;
   onChange: (value: string) => void;
   label?: ReactNode;
+  placeholder?: string;
   disabled?: boolean;
 }
 
@@ -15,6 +16,7 @@ export default function PathSelector({
   value = "",
   onChange,
   label,
+  placeholder,
   disabled = false,
 }: PathSelectorProps) {
   const { t } = useTranslation();
@@ -29,6 +31,7 @@ export default function PathSelector({
           id={id}
           aria-label={labelStr || t("ui.chooseFolder")}
           value={value}
+          placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           spellCheck={false}
           disabled={disabled}

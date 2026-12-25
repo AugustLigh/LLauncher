@@ -59,7 +59,14 @@ export default function ModsSettings({
   }, []);
   useEffect(() => {
     refresh();
-  }, [refresh, form.installed_version, form.game_dir]);
+  }, [
+    refresh,
+    form.installed_version,
+    form.cn_installed_version,
+    form.game_dir,
+    form.game_cn_official_dir,
+    form.server,
+  ]);
   const run = async (key: string, action: () => Promise<any>, done?: (r: any) => string) => {
     setBusy(key);
     setError(null);

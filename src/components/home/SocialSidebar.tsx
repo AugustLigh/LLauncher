@@ -17,30 +17,31 @@ export default function SocialSidebar({ sidebars = [] }: { sidebars?: Sidebar[] 
         draggable={false}
       />
       <nav className="social-sidebar__links" aria-label={t("ui.community")}>
-        {sidebars
-          .filter((item) => item.jump_url)
-          .map((item, i) => {
-            const label =
-              item.sidebar_labels?.[0]?.content ||
-              item.media ||
-              t("ui.community");
-            return (
-              <a
-                key={`${item.jump_url}-${i}`}
-                href={item.jump_url}
-                aria-label={label}
-                title={label}
-                onClick={(event) => {
-                  event.preventDefault();
-                  openUrl(item.jump_url!).catch(console.error);
-                }}
-              >
-                <span aria-hidden="true">
-                  <SocialIcon media={item.media} />
-                </span>
-              </a>
-            );
-          })}
+        {sidebars.map((item, i) => {
+          const url = item.jump_url ||
+            (item.sidebar_labels?.length === 1 && item.sidebar_labels[0].jump_url);
+          if (!url) return null;
+          const label =
+            item.sidebar_labels?.[0]?.content ||
+            item.media ||
+            t("ui.community");
+          return (
+            <a
+              key={`${url}-${i}`}
+              href={url}
+              aria-label={label}
+              title={label}
+              onClick={(event) => {
+                event.preventDefault();
+                openUrl(url).catch(console.error);
+              }}
+            >
+              <span aria-hidden="true">
+                <SocialIcon media={item.media} />
+              </span>
+            </a>
+          );
+        })}
       </nav>
     </aside>
   );

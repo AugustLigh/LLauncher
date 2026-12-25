@@ -9,6 +9,7 @@ export interface GeneralSettingsProps {
   autostart?: boolean | null;
   onAutostart: (enabled: boolean) => void;
   autoError?: string | null;
+  busy?: boolean;
 }
 
 export default function GeneralSettings({
@@ -17,6 +18,7 @@ export default function GeneralSettings({
   autostart,
   onAutostart,
   autoError,
+  busy,
 }: GeneralSettingsProps) {
   const { t } = useTranslation();
   const action = form.on_launch_action === "nothing" ? "nothing" : "hide";
@@ -29,6 +31,40 @@ export default function GeneralSettings({
             value={form.language}
             onChange={(value) => onChange("language", value)}
           />
+        )}
+      </Field>
+      <Field label={t("ui.server")}>
+        {(id) => (
+          <select
+            id={id}
+            className="language-selector"
+            value={form.server || "global"}
+            disabled={busy}
+            onChange={(e) => onChange("server", e.target.value)}
+          >
+            <option value="global">{t("ui.serverGlobal")} (GRYPHLINK)</option>
+            <option value="cn">{t("ui.serverCn")} (鹰角启动器)</option>
+          </select>
+        )}
+      </Field>
+      <Field
+        label={t("ui.contentSource")}
+        hint={
+          form.content_source === "cn"
+            ? t("ui.contentSourceCnHint")
+            : undefined
+        }
+      >
+        {(id) => (
+          <select
+            id={id}
+            className="language-selector"
+            value={form.content_source || "global"}
+            onChange={(e) => onChange("content_source", e.target.value)}
+          >
+            <option value="global">{t("ui.serverGlobal")} (GRYPHLINK)</option>
+            <option value="cn">{t("ui.serverCn")} (鹰角启动器)</option>
+          </select>
         )}
       </Field>
       <h3>{t("settings.afterLaunch")}</h3>

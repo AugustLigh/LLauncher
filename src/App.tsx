@@ -42,7 +42,7 @@ export default function App() {
 
   useEffect(() => {
     refreshContent(settings?.language);
-  }, [settings?.language, refreshContent]);
+  }, [settings?.language, settings?.content_source, refreshContent]);
 
   useEffect(() => {
     let disposed = false;

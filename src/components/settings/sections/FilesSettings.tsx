@@ -5,7 +5,7 @@ import { Button, Field, Status, Switch } from "../../common/Controls";
 import PathSelector from "../PathSelector";
 import ProgressBar from "../../home/ProgressBar";
 import ErrorNotice from "../../common/ErrorNotice";
-import { useTaskStore, taskActive } from "../../../stores/taskStore";
+import { gameTaskForDir, useTaskStore, taskActive } from "../../../stores/taskStore";
 
 export interface FilesSettingsProps {
   form: Record<string, any>;
@@ -28,7 +28,12 @@ export default function FilesSettings({
   const { tasks, start, stop } = useTaskStore();
   const [error, setError] = useState<any>(null),
     [working, setWorking] = useState(false);
-  const task = tasks.game;
+  const task = gameTaskForDir(
+    tasks.game,
+    form.server === "cn" ? form.game_cn_official_dir : form.game_dir,
+  );
+  const activeInstalledVersion =
+    form.server === "cn" ? form.cn_installed_version : form.installed_version;
   const uninstall = async () => {
     setWorking(true);
     setError(null);
@@ -50,7 +55,7 @@ export default function FilesSettings({
       confirm({
         title: t("settings.integrity.name"),
         message: t("settings.integrity.confirm", {
-          installed: form.installed_version || "—",
+          installed: activeInstalledVersion || "—",
           latest: res.data?.version || "—",
         }),
         label: t("settings.integrity.button"),
@@ -63,12 +68,25 @@ export default function FilesSettings({
   const repaired = Number(task?.result?.repaired) || 0;
   return (
     <>
-      <PathSelector
-        label={t("settings.gameDir")}
-        value={form.game_dir}
-        onChange={(v) => onChange("game_dir", v)}
-        disabled={busy}
-      />
+      <div className="setting-field">
+        <span className="path-group__title">{t("settings.gameDir")}</span>
+        <div className="path-group">
+          <PathSelector
+            label={t("ui.serverGlobal")}
+            value={form.game_dir}
+            placeholder="~/Games/ArknightsEndfield"
+            onChange={(v) => onChange("game_dir", v)}
+            disabled={busy}
+          />
+          <PathSelector
+            label={t("ui.serverCn")}
+            value={form.game_cn_official_dir || ""}
+            placeholder="~/Games/ArknightsEndfieldCN"
+            onChange={(v) => onChange("game_cn_official_dir", v)}
+            disabled={busy}
+          />
+        </div>
+      </div>
       <h3>{t("ui.downloadSettings")}</h3>
       <div className="setting-row">
         <span>{t("settings.speedLimit")}</span>
@@ -122,7 +140,9 @@ export default function FilesSettings({
         <Button
           icon="refresh"
           onClick={check}
-          disabled={busy || pathsChanged || working || !form.installed_version}
+          disabled={
+            busy || pathsChanged || working || !activeInstalledVersion
+          }
         >
           {t("settings.integrity.button")}…
         </Button>
@@ -210,7 +230,7 @@ export default function FilesSettings({
             <Button
               variant="danger"
               disabled={
-                busy || pathsChanged || working || !form.installed_version
+                busy || pathsChanged || working || !activeInstalledVersion
               }
               onClick={() =>
                 confirm({
