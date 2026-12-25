@@ -22,6 +22,7 @@ pub async fn start_download(
     app: tauri::AppHandle,
     client: reqwest::Client,
     download_active: Arc<AtomicBool>,
+    server: &str,
     download_dir: &str,
     game_dir: &str,
     current_version: &str,
@@ -37,12 +38,12 @@ pub async fn start_download(
     let game_path = Path::new(game_dir);
 
     let mut version_info =
-        crate::api::client::get_latest_game_version(&client, current_version).await?;
+        crate::api::client::get_latest_game_version(&client, server, current_version).await?;
 
     // If API returned no packs (e.g. version already matches latest but game files are missing),
     // retry with empty version to request a full download
     if version_info.pkg.packs.is_empty() && !current_version.is_empty() {
-        version_info = crate::api::client::get_latest_game_version(&client, "").await?;
+        version_info = crate::api::client::get_latest_game_version(&client, server, "").await?;
     }
 
     if version_info.pkg.packs.is_empty() {

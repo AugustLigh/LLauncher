@@ -143,4 +143,9 @@ export default {
   recommendedBuild: "Build direkomendasikan",
   gameSpace: "File game",
   transferBusy: "Tunggu hingga operasi saat ini selesai.",
+  server: "Server",
+  serverGlobal: "Global",
+  serverCn: "CN Resmi",
+  contentSource: "Sumber berita & komunitas",
+  contentSourceCnHint: "Konten CN Resmi selalu ditampilkan dalam bahasa Mandarin Sederhana.",
 };

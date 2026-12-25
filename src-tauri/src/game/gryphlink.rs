@@ -18,14 +18,9 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use crate::api::constants::{API_REQUEST_TIMEOUT, LAUNCHER_API_BASE};
+use crate::api::constants::{server_config, ServerConfig, API_REQUEST_TIMEOUT};
 use crate::download::packindex::{range, read_u16, read_u32};
 use crate::error::AppError;
-
-/// GRYPHLINK's own app code (the game's is `GAME_APPCODE`).
-const LAUNCHER_APPCODE: &str = "TiaytKBUIEdoEwRT";
-const LAUNCHER_CHANNEL: &str = "6";
-const LAUNCHER_SUB_CHANNEL: &str = "6";
 
 const STARTER_EXE: &str = "Games.exe";
 
@@ -39,24 +34,31 @@ pub struct Starter {
     pub starter: PathBuf,
 }
 
-fn root_dir() -> PathBuf {
-    crate::config::paths::data_base().join("gryphlink")
+fn root_dir(cfg: &ServerConfig) -> PathBuf {
+    let base = crate::config::paths::data_base();
+    if cfg.id == "global" {
+        base.join("gryphlink")
+    } else {
+        base.join(format!("gryphlink-{}", cfg.id))
+    }
 }
 
 /// Make sure a `Games.exe` is on disk and the shim next to it.
 ///
-/// Asks for GRYPHLINK's current version and fetches its `Games.exe` when that
-/// version is not here yet. Offline, or with the API down, whatever version
-/// is already on disk is good enough — the game checks the signature, not
-/// how recent the starter is.
-pub async fn ensure_starter(client: &reqwest::Client) -> Result<Starter, AppError> {
-    let root = root_dir();
-    let starter = match fetch_latest(client, &root).await {
+/// Asks for the official launcher's current version and fetches its `Games.exe`
+/// when that version is not here yet. Offline, or with the API down, whatever
+/// version is already on disk is good enough — the game checks the signature,
+/// not how recent the starter is.
+pub async fn ensure_starter(client: &reqwest::Client, server: &str) -> Result<Starter, AppError> {
+    let cfg = server_config(server);
+    let root = root_dir(cfg);
+    let starter = match fetch_latest(client, cfg, &root).await {
         Ok(path) => path,
         Err(e) => match newest_cached(&root) {
             Some(path) => {
                 crate::logging::warn(format!(
-                    "gryphlink: could not check for a newer Games.exe ({}), using {}",
+                    "gryphlink ({}): could not check for a newer Games.exe ({}), using {}",
+                    cfg.id,
                     e,
                     path.display()
                 ));
@@ -70,13 +72,17 @@ pub async fn ensure_starter(client: &reqwest::Client) -> Result<Starter, AppErro
     Ok(Starter { shim, starter })
 }
 
-async fn fetch_latest(client: &reqwest::Client, root: &Path) -> Result<PathBuf, AppError> {
+async fn fetch_latest(
+    client: &reqwest::Client,
+    cfg: &ServerConfig,
+    root: &Path,
+) -> Result<PathBuf, AppError> {
     let info: serde_json::Value = client
-        .get(format!("{}/launcher/get_latest", LAUNCHER_API_BASE))
+        .get(format!("{}/launcher/get_latest", cfg.api_base))
         .query(&[
-            ("appcode", LAUNCHER_APPCODE),
-            ("channel", LAUNCHER_CHANNEL),
-            ("sub_channel", LAUNCHER_SUB_CHANNEL),
+            ("appcode", cfg.launcher_appcode),
+            ("channel", cfg.launcher_channel),
+            ("sub_channel", cfg.launcher_sub_channel),
             ("target_app", "Official"),
         ])
         .timeout(API_REQUEST_TIMEOUT)
@@ -235,5 +241,14 @@ mod tests {
             Some(root.join("1.10.0").join(STARTER_EXE))
         );
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn separates_starter_cache_by_server() {
+        let global_dir = root_dir(server_config("global"));
+        let cn_dir = root_dir(server_config("cn"));
+        assert_eq!(global_dir.file_name().unwrap(), "gryphlink");
+        assert_eq!(cn_dir.file_name().unwrap(), "gryphlink-cn");
+        assert_ne!(global_dir, cn_dir);
     }
 }

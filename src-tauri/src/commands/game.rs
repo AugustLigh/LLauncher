@@ -8,9 +8,10 @@ pub async fn get_game_version(
     state: State<'_, AppState>,
 ) -> Result<crate::api::types::GameVersionResponse, AppError> {
     let settings = state.settings.lock().await;
-    let version = settings.installed_version.clone();
+    let version = settings.active_installed_version().to_string();
+    let server = settings.server.clone();
     drop(settings);
-    crate::api::client::get_latest_game_version(&state.http_client, &version).await
+    crate::api::client::get_latest_game_version(&state.http_client, &server, &version).await
 }
 
 #[tauri::command]
@@ -19,8 +20,9 @@ pub async fn check_game_state(
     state: State<'_, AppState>,
 ) -> Result<crate::game::state::GameState, AppError> {
     let settings = state.settings.lock().await;
-    let game_dir = settings.game_dir.clone();
-    let mut installed_version = settings.installed_version.clone();
+    let game_dir = settings.active_game_dir();
+    let server = settings.server.clone();
+    let mut installed_version = settings.active_installed_version().to_string();
     drop(settings);
 
     // A game folder we have no version on record for — the user pointed the
@@ -31,15 +33,23 @@ pub async fn check_game_state(
         && crate::game::state::has_existing_install(std::path::Path::new(&game_dir))
     {
         let version_info =
-            crate::api::client::get_latest_game_version(&state.http_client, "").await?;
+            crate::api::client::get_latest_game_version(&state.http_client, &server, "").await?;
         let mut settings = state.settings.lock().await;
-        settings.installed_version = version_info.version.clone();
+        if settings.server != server || settings.active_game_dir() != game_dir {
+            return Err(AppError::Api("Game installation changed during check".into()));
+        }
+        settings.set_active_installed_version(version_info.version.clone());
         settings.save_async().await?;
         installed_version = version_info.version;
     }
 
-    crate::game::state::determine_game_state(&state.http_client, &game_dir, &installed_version)
-        .await
+    crate::game::state::determine_game_state(
+        &state.http_client,
+        &server,
+        &game_dir,
+        &installed_version,
+    )
+    .await
 }
 
 /// Shared launch path used by the `launch_game` command and the tray menu.
@@ -63,13 +73,15 @@ pub async fn launch_and_watch(app: tauri::AppHandle, with_mods: bool) -> Result<
     // connects, shows its own "update required" dialog and closes, which looks
     // like a broken launch. Ask the server first and refuse when an update is
     // pending. A failed check (offline, API down) must not block playing.
+    let active_game_dir = settings_clone.active_game_dir();
     if let Ok(crate::game::state::GameState::UpdateAvailable {
         installed_version,
         latest_version,
     }) = crate::game::state::determine_game_state(
         &state.http_client,
-        &settings_clone.game_dir,
-        &settings_clone.installed_version,
+        &settings_clone.server,
+        &active_game_dir,
+        settings_clone.active_installed_version(),
     )
     .await
     {
@@ -103,7 +115,7 @@ pub async fn launch_and_watch(app: tauri::AppHandle, with_mods: bool) -> Result<
     ));
     // A loader 1.3.4 left next to Endfield.exe loads into every launch.
     if let Err(e) =
-        crate::game::mods::migrate_legacy_install(std::path::Path::new(&settings_clone.game_dir))
+        crate::game::mods::migrate_legacy_install(std::path::Path::new(&active_game_dir))
     {
         if with_mods {
             return Err(e.into());
@@ -113,7 +125,8 @@ pub async fn launch_and_watch(app: tauri::AppHandle, with_mods: bool) -> Result<
     // Since 1.6 the game only runs with GRYPHLINK's `Games.exe` as its
     // parent. Without one it shows its own error, which is still the most
     // telling outcome — so a failed fetch is logged, not fatal.
-    let starter = match crate::game::gryphlink::ensure_starter(&state.http_client).await {
+    let starter = crate::game::gryphlink::ensure_starter(&state.http_client, &settings_clone.server).await;
+    let starter = match starter {
         Ok(starter) => Some(starter),
         Err(e) => {
             crate::logging::warn(format!("gryphlink: no Games.exe to start the game with: {}", e));
@@ -317,13 +330,20 @@ pub async fn import_existing_game(
         )));
     }
 
-    let version_info = crate::api::client::get_latest_game_version(&state.http_client, "").await?;
+    let server = state.settings.lock().await.server.clone();
+    let version_info =
+        crate::api::client::get_latest_game_version(&state.http_client, &server, "").await?;
     let version = version_info.version.clone();
 
     let mut settings = state.settings.lock().await;
-    settings.game_dir = path.clone();
-    settings.download_dir = game_path.join("_download").to_string_lossy().to_string();
-    settings.installed_version = version.clone();
+    if settings.server != server {
+        return Err(AppError::Api("Server changed during import".into()));
+    }
+    settings.set_active_game_dir(path.clone());
+    if !settings.is_cn() {
+        settings.download_dir = game_path.join("_download").to_string_lossy().to_string();
+    }
+    settings.set_active_installed_version(version.clone());
     settings.save_async().await?;
 
     Ok(version)
@@ -342,8 +362,8 @@ pub async fn uninstall_game(state: State<'_, AppState>) -> Result<(), AppError> 
     }
 
     let settings = state.settings.lock().await;
-    let game_dir = settings.game_dir.clone();
-    let download_dir = settings.download_dir.clone();
+    let game_dir = settings.active_game_dir();
+    let download_dir = settings.active_download_dir();
     drop(settings);
 
     let game_path = std::path::PathBuf::from(&game_dir);
@@ -374,7 +394,10 @@ pub async fn uninstall_game(state: State<'_, AppState>) -> Result<(), AppError> 
 
     crate::logging::info(format!("uninstalled game from {}", game_dir));
     let mut settings = state.settings.lock().await;
-    settings.installed_version = String::new();
+    if settings.active_game_dir() != game_dir {
+        return Ok(());
+    }
+    settings.set_active_installed_version(String::new());
     settings.save_async().await?;
     Ok(())
 }
@@ -386,7 +409,7 @@ pub async fn update_installed_version(
     version: String,
 ) -> Result<(), AppError> {
     let mut settings = state.settings.lock().await;
-    settings.installed_version = version;
+    settings.set_active_installed_version(version);
     settings.save_async().await?;
     Ok(())
 }

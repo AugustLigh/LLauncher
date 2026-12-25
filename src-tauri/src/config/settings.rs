@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 
 use super::paths;
@@ -18,6 +20,14 @@ fn default_gamescope_mode() -> String {
     "fullscreen".to_string()
 }
 
+fn default_server() -> String {
+    "global".to_string()
+}
+
+fn default_cn_game_dir() -> String {
+    paths::default_cn_game_dir().to_string_lossy().to_string()
+}
+
 fn default_gamescope_upscaler() -> String {
     "auto".to_string()
 }
@@ -25,12 +35,20 @@ fn default_gamescope_upscaler() -> String {
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct AppSettings {
     pub game_dir: String,
+    #[serde(default = "default_cn_game_dir")]
+    pub game_cn_official_dir: String,
     pub download_dir: String,
     pub proton_dir: String,
     #[serde(default)]
     pub proton_prefix_dir: String,
     pub language: String,
+    #[serde(default = "default_server")]
+    pub server: String,
+    #[serde(default = "default_server")]
+    pub content_source: String,
     pub installed_version: String,
+    #[serde(default)]
+    pub cn_installed_version: String,
     #[serde(default)]
     pub use_gamemode: bool,
     /// What GameMode's toggle runs in front of the game, arguments allowed.
@@ -201,13 +219,17 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             game_dir: paths::default_game_dir().to_string_lossy().to_string(),
+            game_cn_official_dir: default_cn_game_dir(),
             download_dir: paths::default_download_dir().to_string_lossy().to_string(),
             proton_dir: paths::default_proton_dir().to_string_lossy().to_string(),
             proton_prefix_dir: paths::default_proton_prefix_dir()
                 .to_string_lossy()
                 .to_string(),
             language: "en-us".to_string(),
+            server: default_server(),
+            content_source: default_server(),
             installed_version: String::new(),
+            cn_installed_version: String::new(),
             use_gamemode: false,
             gamemode_command: String::new(),
             use_mangohud: false,
@@ -257,6 +279,67 @@ impl Default for AppSettings {
 }
 
 impl AppSettings {
+    pub fn is_cn(&self) -> bool {
+        self.server == "cn"
+    }
+
+    pub fn normalize_game_dirs(&mut self) {
+        if self.game_dir.trim().is_empty() {
+            self.game_dir = paths::default_game_dir().to_string_lossy().into_owned();
+        }
+        if self.game_cn_official_dir.trim().is_empty() {
+            self.game_cn_official_dir = default_cn_game_dir();
+        }
+    }
+
+    pub fn active_game_dir(&self) -> String {
+        if self.is_cn() {
+            self.game_cn_official_dir.clone()
+        } else {
+            self.game_dir.clone()
+        }
+    }
+
+    pub fn uses_default_download_dir(&self) -> bool {
+        self.download_dir.trim().is_empty()
+            || Path::new(&self.download_dir) == Path::new(&self.game_dir).join("_download")
+    }
+
+    pub fn active_download_dir(&self) -> String {
+        if self.uses_default_download_dir() {
+            Path::new(&self.active_game_dir())
+                .join("_download")
+                .to_string_lossy()
+                .into_owned()
+        } else {
+            self.download_dir.clone()
+        }
+    }
+
+    pub fn active_installed_version(&self) -> &str {
+        if self.is_cn() {
+            &self.cn_installed_version
+        } else {
+            &self.installed_version
+        }
+    }
+
+    pub fn set_active_installed_version(&mut self, version: String) {
+        if self.is_cn() {
+            self.cn_installed_version = version;
+        } else {
+            self.installed_version = version;
+        }
+    }
+
+    pub fn set_active_game_dir(&mut self, path: String) {
+        if self.is_cn() {
+            self.game_cn_official_dir = path;
+        } else {
+            self.game_dir = path;
+        }
+    }
+
     pub fn load() -> Self {
         let path = paths::settings_path();
         if !path.exists() {
@@ -269,8 +352,11 @@ impl AppSettings {
                 return Self::default();
             }
         };
-        match serde_json::from_str(&content) {
-            Ok(settings) => settings,
+        match serde_json::from_str::<Self>(&content) {
+            Ok(mut settings) => {
+                settings.normalize_game_dirs();
+                settings
+            }
             Err(e) => {
                 // A corrupt settings file (half-written by a crash, hand-edited
                 // badly) used to silently reset everything, which turned an
@@ -309,5 +395,52 @@ impl AppSettings {
         tokio::task::spawn_blocking(move || settings.save())
             .await
             .map_err(|e| crate::error::AppError::Api(format!("settings save task failed: {}", e)))?
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_active_paths_and_versions_per_server() {
+        let mut s = AppSettings::default();
+        s.game_dir = "/games/global".into();
+        s.download_dir = "/games/global/_download".into();
+        s.installed_version = "1.6.1".into();
+        s.cn_installed_version = "1.6.0".into();
+
+        assert_eq!(s.active_game_dir(), "/games/global");
+        assert_eq!(
+            Path::new(&s.active_download_dir()),
+            Path::new("/games/global/_download")
+        );
+        assert_eq!(s.active_installed_version(), "1.6.1");
+
+        // CN with optional game_cn_official_dir unset falls back to default CN dir
+        s.server = "cn".into();
+        let expected_cn_default = paths::default_cn_game_dir().to_string_lossy().to_string();
+        assert_eq!(s.game_cn_official_dir, expected_cn_default);
+        s.game_cn_official_dir.clear();
+        s.normalize_game_dirs();
+        assert_eq!(s.active_game_dir(), expected_cn_default);
+        assert_eq!(
+            s.active_download_dir(),
+            std::path::Path::new(&expected_cn_default)
+                .join("_download")
+                .to_string_lossy()
+        );
+        assert_eq!(s.active_installed_version(), "1.6.0");
+
+        // CN with explicit game_cn_official_dir uses it
+        s.game_cn_official_dir = "/games/cn".into();
+        assert_eq!(s.active_game_dir(), "/games/cn");
+        assert_eq!(
+            Path::new(&s.active_download_dir()),
+            Path::new("/games/cn/_download")
+        );
+
+        s.download_dir = "/custom/cache".into();
+        assert_eq!(s.active_download_dir(), "/custom/cache");
     }
 }

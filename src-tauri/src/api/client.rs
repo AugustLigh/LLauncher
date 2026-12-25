@@ -6,17 +6,19 @@ use crate::error::AppError;
 
 pub async fn get_latest_game_version(
     client: &Client,
+    server: &str,
     current_version: &str,
 ) -> Result<GameVersionResponse, AppError> {
+    let cfg = server_config(server);
     let payload = BatchProxyRequest {
         seq: Some("1".to_string()),
         proxy_reqs: vec![ProxyReq {
             kind: "get_latest_game".to_string(),
             get_latest_game_req: Some(GetLatestGameReq {
                 version: current_version.to_string(),
-                appcode: GAME_APPCODE.to_string(),
-                channel: CHANNEL.to_string(),
-                sub_channel: SUB_CHANNEL.to_string(),
+                appcode: cfg.game_appcode.to_string(),
+                channel: cfg.channel.to_string(),
+                sub_channel: cfg.sub_channel.to_string(),
                 device_id: "llauncher".to_string(),
             }),
             get_sidebar_req: None,
@@ -27,8 +29,9 @@ pub async fn get_latest_game_version(
         }],
     };
 
+    let url = format!("{}/proxy/batch_proxy", cfg.api_base);
     let resp: BatchProxyResponse = client
-        .post(BATCH_PROXY_URL)
+        .post(&url)
         .json(&payload)
         .timeout(API_REQUEST_TIMEOUT)
         .send()
@@ -52,14 +55,17 @@ pub async fn get_latest_game_version(
 
 pub async fn get_launcher_content(
     client: &Client,
+    server: &str,
     language: &str,
 ) -> Result<LauncherContent, AppError> {
+    let cfg = server_config(server);
+    let content_language = cfg.content_language.unwrap_or(language);
     let content_req = |kind: &str| -> ProxyReq {
         let req = ContentReq {
-            appcode: GAME_APPCODE.to_string(),
-            language: language.to_string(),
-            channel: CHANNEL.to_string(),
-            sub_channel: SUB_CHANNEL.to_string(),
+            appcode: cfg.game_appcode.to_string(),
+            language: content_language.to_string(),
+            channel: cfg.channel.to_string(),
+            sub_channel: cfg.sub_channel.to_string(),
             platform: "Windows".to_string(),
             source: "launcher".to_string(),
         };
@@ -94,8 +100,9 @@ pub async fn get_launcher_content(
         ],
     };
 
+    let url = format!("{}/proxy/web/batch_proxy", cfg.api_base);
     let resp: BatchProxyResponse = client
-        .post(WEB_BATCH_PROXY_URL)
+        .post(&url)
         .json(&payload)
         .timeout(API_REQUEST_TIMEOUT)
         .send()

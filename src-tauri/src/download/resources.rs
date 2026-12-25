@@ -174,15 +174,17 @@ fn file_md5(path: &Path) -> std::io::Result<String> {
 
 async fn get_resources(
     client: &reqwest::Client,
+    server: &str,
     version: &str,
     rand_str: &str,
 ) -> Result<ResourcesResponse, AppError> {
+    let cfg = server_config(server);
     let game_version = major_minor(version);
-    let url = format!("{}/game/get_latest_resources", LAUNCHER_API_BASE);
+    let url = format!("{}/game/get_latest_resources", cfg.api_base);
     let resp = client
         .get(&url)
         .query(&[
-            ("appcode", GAME_APPCODE),
+            ("appcode", cfg.game_appcode),
             ("game_version", game_version.as_str()),
             ("version", version),
             ("platform", PLATFORM),
@@ -220,10 +222,11 @@ async fn fetch_index(
 /// Resolve the full manifest (every VFS file with its hash + download URL).
 async fn build_manifest(
     client: &reqwest::Client,
+    server: &str,
     version: &str,
     rand_str: &str,
 ) -> Result<Vec<ManifestFile>, AppError> {
-    let res = get_resources(client, version, rand_str).await?;
+    let res = get_resources(client, server, version, rand_str).await?;
     let mut out = Vec::new();
     for entry in &res.resources {
         let index_name = if entry.name.contains("initial") {
@@ -308,10 +311,12 @@ fn repair_concurrency(user_max: usize, files: usize, bytes_total: u64) -> usize 
 
 /// Verify the installed VFS assets against the latest manifest and re-download
 /// any that are missing or corrupt. Returns how many were checked / repaired.
+#[allow(clippy::too_many_arguments)]
 pub async fn verify_and_repair(
     app: tauri::AppHandle,
     client: reqwest::Client,
     active_flag: Arc<AtomicBool>,
+    server: &str,
     game_dir: String,
     max_concurrent: u32,
     channel: String,
@@ -324,12 +329,12 @@ pub async fn verify_and_repair(
 
     // 1–3. Resolve the manifest.
     emit_progress(&app, &channel, "fetching", 0, 0, 0, 0, 0);
-    let vinfo = crate::api::client::get_latest_game_version(&client, "").await?;
+    let vinfo = crate::api::client::get_latest_game_version(&client, server, "").await?;
     let version = vinfo.version.clone();
     let rand_str = extract_rand_str(&vinfo.pkg.file_path)
         .ok_or_else(|| AppError::Api("Could not derive rand_str from file_path".into()))?;
 
-    let manifest = Arc::new(build_manifest(&client, &version, &rand_str).await?);
+    let manifest = Arc::new(build_manifest(&client, server, &version, &rand_str).await?);
     let total_files = manifest.len();
     if total_files == 0 {
         return Err(AppError::Api("Resource manifest was empty".into()));

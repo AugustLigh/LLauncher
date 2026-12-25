@@ -15,7 +15,7 @@ import Icon from "../common/Icon";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useSystemStore } from "../../stores/systemStore";
 import { useGameStore } from "../../stores/gameStore";
-import { useTaskStore, taskActive } from "../../stores/taskStore";
+import { gameTaskForDir, useTaskStore, taskActive } from "../../stores/taskStore";
 import { InstallPlan } from "../../bindings";
 import useGameStats from "../../hooks/useGameStats";
 import { launcherState } from "../../utils/launcherState";
@@ -93,13 +93,11 @@ export default function HomePage({ hidden, onOpenSettings }: HomePageProps) {
     if (hidden && installDetails.current) installDetails.current.open = false;
   }, [hidden]);
   latestSync.current = onSync;
-  const task =
-    tasks.game &&
-    (!tasks.game.game_dir ||
-      tasks.game.game_dir === settings?.game_dir ||
-      taskActive(tasks.game))
-      ? tasks.game
-      : null;
+  const isCn = settings?.server === "cn";
+  const activeGameDir = isCn
+    ? settings?.game_cn_official_dir || ""
+    : settings?.game_dir || "";
+  const task = gameTaskForDir(tasks.game, activeGameDir);
   const protonTask = tasks.proton?.status === "completed" ? null : tasks.proton;
   const state = launcherState({
     running: gameRunning,
@@ -142,7 +140,7 @@ export default function HomePage({ hidden, onOpenSettings }: HomePageProps) {
     } finally {
       if (id === planRequest.current) setPlanLoading(false);
     }
-  }, [settings?.game_dir, settings?.download_dir]);
+  }, [activeGameDir, settings?.download_dir, settings?.server]);
   useEffect(() => {
     if (gameState?.status === "not_installed" && settings) loadPlan();
     return () => {
@@ -174,16 +172,9 @@ export default function HomePage({ hidden, onOpenSettings }: HomePageProps) {
         const freshRes = await commands.getSettings();
         if (freshRes.status === "error") throw new Error(freshRes.error);
         const fresh = freshRes.data;
-        const sep = dir.includes("\\") ? "\\" : "/";
-        const oldDefault =
-          fresh.download_dir.replace(/\\/g, "/") ===
-          `${fresh.game_dir.replace(/\\/g, "/")}/_download`;
         await saveSettings({
           ...fresh,
-          game_dir: dir,
-          download_dir: oldDefault
-            ? `${dir}${sep}_download`
-            : fresh.download_dir,
+          [fresh.server === "cn" ? "game_cn_official_dir" : "game_dir"]: dir,
         });
       }
       await onSync();
@@ -415,10 +406,8 @@ export default function HomePage({ hidden, onOpenSettings }: HomePageProps) {
               <div className="home-page__folder">
                 <Icon name="folder" />
                 <div>
-                  <span>
-                    {settings?.game_dir?.split(/[\\/]/).filter(Boolean).pop()}
-                  </span>
-                  <small title={settings?.game_dir}>{settings?.game_dir}</small>
+                  <span>{activeGameDir.split(/[\\/]/).filter(Boolean).pop()}</span>
+                  <small title={activeGameDir}>{activeGameDir}</small>
                 </div>
                 <Button
                   variant="ghost"

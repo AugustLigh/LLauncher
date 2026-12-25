@@ -172,12 +172,14 @@ pub async fn download_dwproton(
     release: Option<crate::api::types::ProtonReleaseInfo>,
 ) -> Result<(), AppError> {
     let settings = state.settings.lock().await;
+    let game_dir = settings.active_game_dir();
+    let download_dir = settings.active_download_dir();
     let id = state.transfers.begin(
         &app,
         "proton",
         "proton",
-        &settings.game_dir,
-        &settings.download_dir,
+        &game_dir,
+        &download_dir,
         &state.proton_download_active,
     )?;
     drop(settings);

@@ -143,4 +143,9 @@ export default {
   recommendedBuild: "Recommended build",
   gameSpace: "Game files",
   transferBusy: "Wait for the current operation to finish.",
+  server: "Server",
+  serverGlobal: "Global",
+  serverCn: "CN Official",
+  contentSource: "News & community source",
+  contentSourceCnHint: "CN Official content is always displayed in Simplified Chinese.",
 };

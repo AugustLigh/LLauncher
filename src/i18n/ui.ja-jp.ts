@@ -143,4 +143,9 @@ export default {
   recommendedBuild: "推奨ビルド",
   gameSpace: "ゲームファイル",
   transferBusy: "現在の操作が完了するまでお待ちください。",
+  server: "サーバー",
+  serverGlobal: "グローバル",
+  serverCn: "中国大陸版",
+  contentSource: "ニュース・コミュニティの取得元",
+  contentSourceCnHint: "中国大陸版のコンテンツは常に簡体字中国語で表示されます。",
 };

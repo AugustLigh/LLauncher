@@ -77,7 +77,10 @@ export default function SettingsModal({
   const gamePathChanged =
     !!form &&
     !!settings &&
-    (form.game_dir !== settings.game_dir ||
+    (form.server !== settings.server ||
+      form.game_dir !== settings.game_dir ||
+      (form.game_cn_official_dir || "") !==
+        (settings.game_cn_official_dir || "") ||
       form.download_dir !== settings.download_dir);
   const prefixPathChanged =
     !!form &&
@@ -248,6 +251,7 @@ export default function SettingsModal({
                   autostart={autostart}
                   onAutostart={setAutostart}
                   autoError={autoError}
+                  busy={busy}
                 />
               )}
               {tab === "files" && (
@@ -277,7 +281,11 @@ export default function SettingsModal({
               )}
               {tab === "mods" && (
                 <ModsSettings
-                  key={settings?.game_dir}
+                  key={
+                    settings?.server === "cn"
+                      ? settings?.game_cn_official_dir
+                      : settings?.game_dir
+                  }
                   form={form}
                   onChange={onChange}
                   systemCheck={systemCheck}

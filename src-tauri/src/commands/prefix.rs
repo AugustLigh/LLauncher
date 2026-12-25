@@ -5,9 +5,10 @@ use crate::state::AppState;
 /// Resolve the game's Proton prefix directory as the launch path would.
 async fn prefix_dir(state: &State<'_, AppState>) -> std::path::PathBuf {
     let settings = state.settings.lock().await;
+    let game_dir = settings.active_game_dir();
     let dir = crate::game::launcher::resolve_prefix_dir(
         &settings,
-        std::path::Path::new(&settings.game_dir),
+        std::path::Path::new(&game_dir),
     );
     dir
 }
@@ -63,7 +64,7 @@ pub async fn clear_shader_cache(
     state: State<'_, AppState>,
 ) -> Result<crate::game::prefix::ShaderCacheResult, AppError> {
     let settings = state.settings.lock().await;
-    let game_dir = std::path::PathBuf::from(&settings.game_dir);
+    let game_dir = std::path::PathBuf::from(settings.active_game_dir());
     let compat_data = crate::game::launcher::resolve_prefix_dir(&settings, &game_dir);
     drop(settings);
 

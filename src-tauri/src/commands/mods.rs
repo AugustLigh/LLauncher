@@ -9,7 +9,7 @@ use crate::state::AppState;
 pub async fn get_mods_status(
     state: State<'_, AppState>,
 ) -> Result<crate::game::mods::ModsStatus, AppError> {
-    let game_dir = state.settings.lock().await.game_dir.clone();
+    let game_dir = state.settings.lock().await.active_game_dir();
     let game_dir = std::path::Path::new(&game_dir);
     if let Err(e) = crate::game::mods::migrate_legacy_install(game_dir) {
         crate::logging::warn(format!("mods: could not move the old loader: {}", e));
@@ -26,7 +26,7 @@ pub async fn install_mod_loader(
 ) -> Result<crate::game::mods::LoaderInstallResult, AppError> {
     let (game_dir, client) = {
         let settings = state.settings.lock().await;
-        (settings.game_dir.clone(), state.http_client.clone())
+        (settings.active_game_dir(), state.http_client.clone())
     };
     crate::game::mods::install_loader(&client, std::path::Path::new(&game_dir)).await
 }
@@ -35,7 +35,7 @@ pub async fn install_mod_loader(
 #[tauri::command]
 #[specta::specta]
 pub async fn uninstall_mod_loader(state: State<'_, AppState>) -> Result<(), AppError> {
-    let game_dir = state.settings.lock().await.game_dir.clone();
+    let game_dir = state.settings.lock().await.active_game_dir();
     let dir = std::path::PathBuf::from(game_dir);
     tokio::task::spawn_blocking(move || crate::game::mods::uninstall_loader(&dir))
         .await
@@ -51,7 +51,7 @@ pub async fn open_mods_folder(
     state: State<'_, AppState>,
 ) -> Result<(), AppError> {
     use tauri_plugin_opener::OpenerExt;
-    let game_dir = state.settings.lock().await.game_dir.clone();
+    let game_dir = state.settings.lock().await.active_game_dir();
     let dir = crate::game::mods::ensure_mods_dir(std::path::Path::new(&game_dir))?;
     app.opener()
         .open_path(dir.to_string_lossy(), None::<&str>)
@@ -64,7 +64,7 @@ pub async fn open_mods_folder(
 pub async fn get_optiscaler_status(
     state: State<'_, AppState>,
 ) -> Result<crate::game::optiscaler::OptiScalerStatus, AppError> {
-    let game_dir = state.settings.lock().await.game_dir.clone();
+    let game_dir = state.settings.lock().await.active_game_dir();
     Ok(crate::game::optiscaler::status(std::path::Path::new(&game_dir)))
 }
 
@@ -77,7 +77,7 @@ pub async fn install_optiscaler(
 ) -> Result<crate::game::optiscaler::InstallResult, AppError> {
     let (game_dir, client) = {
         let settings = state.settings.lock().await;
-        (settings.game_dir.clone(), state.http_client.clone())
+        (settings.active_game_dir(), state.http_client.clone())
     };
     crate::game::optiscaler::install(
         &client,
@@ -91,7 +91,7 @@ pub async fn install_optiscaler(
 #[tauri::command]
 #[specta::specta]
 pub async fn uninstall_optiscaler(state: State<'_, AppState>) -> Result<(), AppError> {
-    let game_dir = state.settings.lock().await.game_dir.clone();
+    let game_dir = state.settings.lock().await.active_game_dir();
     let dir = std::path::PathBuf::from(game_dir);
     tokio::task::spawn_blocking(move || crate::game::optiscaler::uninstall(&dir))
         .await

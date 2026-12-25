@@ -121,11 +121,15 @@ export type AppError = string;
 
 export type AppSettings = {
 	game_dir: string,
+	game_cn_official_dir?: string,
 	download_dir: string,
 	proton_dir: string,
 	proton_prefix_dir?: string,
 	language: string,
+	server?: string,
+	content_source?: string,
 	installed_version: string,
+	cn_installed_version?: string,
 	use_gamemode?: boolean,
 	/**
 	 *  What GameMode's toggle runs in front of the game, arguments allowed.

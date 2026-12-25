@@ -19,15 +19,33 @@ pub async fn save_settings(
     state: State<'_, AppState>,
     mut settings: AppSettings,
 ) -> Result<(), AppError> {
+    settings.server = crate::api::constants::server_config(&settings.server)
+        .id
+        .to_string();
+    settings.content_source = crate::api::constants::server_config(&settings.content_source)
+        .id
+        .to_string();
+    settings.normalize_game_dirs();
     let mut current = state.settings.lock().await;
+    if settings.game_dir != current.game_dir
+        && settings.download_dir == current.download_dir
+        && current.uses_default_download_dir()
+    {
+        settings.download_dir = std::path::Path::new(&settings.game_dir)
+            .join("_download")
+            .to_string_lossy()
+            .into_owned();
+    }
     if (state.transfers.busy("game") || state.transfers.busy("proton"))
         && (settings.game_dir != current.game_dir
+            || settings.game_cn_official_dir != current.game_cn_official_dir
             || settings.download_dir != current.download_dir
             || settings.proton_dir != current.proton_dir
-            || settings.proton_prefix_dir != current.proton_prefix_dir)
+            || settings.proton_prefix_dir != current.proton_prefix_dir
+            || settings.server != current.server)
     {
         return Err(AppError::Api(
-            "Wait for the current transfer before changing folders".into(),
+            "Wait for the current transfer before changing folders or servers".into(),
         ));
     }
     // The frontend edits a snapshot of the settings; fields the backend owns
@@ -35,7 +53,23 @@ pub async fn save_settings(
     // snapshot was taken — an install, an import, a play session. Keep our
     // values so a later "Save" in the settings dialog cannot roll them back
     // and, say, turn an installed game back into "Install".
-    settings.installed_version = current.installed_version.clone();
+    let keep_version = |dir: &str, previous: &str, version: &str| {
+        if dir == previous || crate::game::state::has_existing_install(std::path::Path::new(dir)) {
+            version.to_owned()
+        } else {
+            String::new()
+        }
+    };
+    settings.installed_version = keep_version(
+        &settings.game_dir,
+        &current.game_dir,
+        &current.installed_version,
+    );
+    settings.cn_installed_version = keep_version(
+        &settings.game_cn_official_dir,
+        &current.game_cn_official_dir,
+        &current.cn_installed_version,
+    );
     settings.total_playtime_secs = current.total_playtime_secs;
     settings.last_played = current.last_played;
     settings.autostart_initialized = current.autostart_initialized;
@@ -63,8 +97,10 @@ pub async fn get_launcher_content(
 ) -> Result<crate::api::types::LauncherContent, AppError> {
     let settings = state.settings.lock().await;
     let lang = settings.language.clone();
+    let source = settings.content_source.clone();
     drop(settings);
-    let mut content = crate::api::client::get_launcher_content(&state.http_client, &lang).await?;
+    let mut content =
+        crate::api::client::get_launcher_content(&state.http_client, &source, &lang).await?;
     // Hosts without the GStreamer plugins WebKit needs can't survive even
     // attempting the video backdrop (issue #31) — hand the UI a content
     // payload with no video so it renders the static image instead.

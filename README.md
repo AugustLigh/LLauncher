@@ -19,7 +19,8 @@ Built with Tauri v2, React, and Rust
 
 
 LLauncher is a lightweight, open-source launcher for **Arknights: Endfield**
-that runs the game on Linux, Windows and macOS from one codebase. Installing,
+supporting both **Global** and **CN Official** servers
+on Linux, Windows and macOS from one codebase. Installing,
 updating and verifying the game work the same everywhere; what differs is what
 each platform needs to run a Windows game, and the launcher brings that along
 itself:
@@ -180,8 +181,8 @@ Settings are stored in `~/.config/llauncher/settings.json` (`%APPDATA%\llauncher
 
 | Category  | Options                                                            |
 | --------- | ------------------------------------------------------------------ |
-| General | Language, on-launch action, autostart, Discord presence |
-| Game & files | Game and download folders, download limits, verification, repair |
+| General | Language, game server (Global / CN Official), news & community source, on-launch action, autostart, Discord presence |
+| Game & files | Global & CN Official game folders, download folder & limits, verification, repair |
 | Launch | Proton versions, controller and FPS settings, advanced launch options |
 | Mods | EFMI, mods folder and catalog, visual add-ons |
 | Diagnostics | System checks, logs, debug information, prefix tools |
@@ -207,28 +208,31 @@ HUD) in place of the Linux wrappers. The prefix tools are the same.
 Default paths (Linux):
 
 ```
-Game:   ~/Games/ArknightsEndfield
-Proton: ~/.local/share/llauncher/proton
-Config: ~/.config/llauncher/settings.json
-Logs:   ~/.config/llauncher/launch.log
+Game (Global):      ~/Games/ArknightsEndfield
+Game (CN Official): ~/Games/ArknightsEndfieldCN
+Proton:             ~/.local/share/llauncher/proton
+Config:             ~/.config/llauncher/settings.json
+Logs:               ~/.config/llauncher/launch.log
 ```
 
 Default paths (Windows):
 
 ```
-Game:   %USERPROFILE%\Games\ArknightsEndfield
-Config: %APPDATA%\llauncher\settings.json
-Logs:   %APPDATA%\llauncher\launch.log
+Game (Global):      %USERPROFILE%\Games\ArknightsEndfield
+Game (CN Official): %USERPROFILE%\Games\ArknightsEndfieldCN
+Config:             %APPDATA%\llauncher\settings.json
+Logs:               %APPDATA%\llauncher\launch.log
 ```
 
 Default paths (macOS):
 
 ```
-Game:   ~/Games/ArknightsEndfield
-Wine:   ~/Library/Application Support/llauncher/wine
-Prefix: ~/Library/Application Support/llauncher/prefix
-Config: ~/Library/Application Support/llauncher/settings.json
-Logs:   ~/Library/Application Support/llauncher/launch.log
+Game (Global):      ~/Games/ArknightsEndfield
+Game (CN Official): ~/Games/ArknightsEndfieldCN
+Wine:               ~/Library/Application Support/llauncher/wine
+Prefix:             ~/Library/Application Support/llauncher/prefix
+Config:             ~/Library/Application Support/llauncher/settings.json
+Logs:               ~/Library/Application Support/llauncher/launch.log
 ```
 
 ## Mods

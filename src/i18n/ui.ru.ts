@@ -143,4 +143,9 @@ export default {
   recommendedBuild: "Рекомендуемая сборка",
   gameSpace: "Файлы игры",
   transferBusy: "Сначала дождитесь завершения операции.",
+  server: "Сервер",
+  serverGlobal: "Глобальный",
+  serverCn: "Китай (CN)",
+  contentSource: "Источник новостей и сообщества",
+  contentSourceCnHint: "Материалы CN Official всегда отображаются на упрощённом китайском.",
 };
