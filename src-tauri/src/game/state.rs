@@ -31,6 +31,7 @@ pub enum GameState {
 
 pub async fn determine_game_state(
     client: &reqwest::Client,
+    server: &str,
     game_dir: &str,
     installed_version: &str,
 ) -> Result<GameState, AppError> {
@@ -39,7 +40,7 @@ pub async fn determine_game_state(
 
     // Get latest version from API
     let version_info =
-        crate::api::client::get_latest_game_version(client, installed_version).await?;
+        crate::api::client::get_latest_game_version(client, server, installed_version).await?;
     let latest_version = version_info.version.clone();
 
     if incomplete_marker(game_path).exists() {

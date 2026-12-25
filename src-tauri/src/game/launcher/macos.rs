@@ -167,7 +167,8 @@ pub fn launch_game(
     with_mods: bool,
     starter: Option<&Starter>,
 ) -> Result<LaunchedGame, AppError> {
-    let game_path = Path::new(&settings.game_dir);
+    let active_dir = settings.active_game_dir();
+    let game_path = Path::new(&active_dir);
     let exe_path = game_path.join("Endfield.exe");
 
     if !exe_path.exists() {
@@ -315,7 +316,8 @@ pub fn shutdown_wineserver(settings: &AppSettings, force: bool) {
     let Some(wineserver) = wine.wineserver else {
         return;
     };
-    let prefix = resolve_prefix_dir(settings, Path::new(&settings.game_dir)).join("pfx");
+    let active_dir = settings.active_game_dir();
+    let prefix = resolve_prefix_dir(settings, Path::new(&active_dir)).join("pfx");
     if !prefix.exists() {
         return;
     }
@@ -331,7 +333,8 @@ pub fn shutdown_wineserver(settings: &AppSettings, force: bool) {
 pub fn run_prefix_tool(settings: &AppSettings, tool: &str) -> Result<(), AppError> {
     let wine = resolve_wine(settings).ok_or_else(|| AppError::WineNotFound(wine_hint(settings)))?;
 
-    let prefix = resolve_prefix_dir(settings, Path::new(&settings.game_dir)).join("pfx");
+    let active_dir = settings.active_game_dir();
+    let prefix = resolve_prefix_dir(settings, Path::new(&active_dir)).join("pfx");
     std::fs::create_dir_all(&prefix)?;
 
     let mut script = build_env_script(settings, &prefix, false);

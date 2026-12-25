@@ -84,6 +84,7 @@ fn debug_header(settings: &AppSettings) -> String {
          Session: {desktop} / {session}\n\
          GPU: {gpu}\n\
          Proton: {proton}\n\
+         Server: {server}\n\
          Game version: {game_version}\n\
          ntsync: {ntsync}\n\
          Flags: vulkan={vulkan} wayland={wayland} dxvk_async={dxvk} gamemode={gamemode} mangohud={mangohud} gamescope={gamescope} prime={prime} fsync_off={fsync} esync_off={esync} sdl_input={sdl_input}\n\
@@ -95,7 +96,8 @@ fn debug_header(settings: &AppSettings) -> String {
         session = std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "?".into()),
         gpu = if gpu.is_empty() { "unknown".to_string() } else { gpu },
         proton = proton,
-        game_version = if settings.installed_version.is_empty() { "not installed" } else { &settings.installed_version },
+        server = settings.server,
+        game_version = if settings.active_installed_version().is_empty() { "not installed" } else { settings.active_installed_version() },
         ntsync = std::path::Path::new("/dev/ntsync").exists(),
         vulkan = settings.use_native_vulkan,
         wayland = settings.use_wayland,
@@ -137,6 +139,7 @@ fn debug_header(settings: &AppSettings) -> String {
          Wine: {wine}\n\
          DXMT: {dxmt}\n\
          Endfield modules: {modules}\n\
+         Server: {server}\n\
          Game version: {game_version}\n\
          Flags: avx={avx} metal_hud={hud} vulkan={vulkan} discord_rpc={discord} on_launch={on_launch}",
         version = env!("CARGO_PKG_VERSION"),
@@ -148,7 +151,8 @@ fn debug_header(settings: &AppSettings) -> String {
         wine = wine,
         dxmt = dxmt,
         modules = modules,
-        game_version = if settings.installed_version.is_empty() { "not installed" } else { &settings.installed_version },
+        server = settings.server,
+        game_version = if settings.active_installed_version().is_empty() { "not installed" } else { settings.active_installed_version() },
         avx = settings.macos_advertise_avx,
         hud = settings.macos_metal_hud,
         vulkan = settings.macos_native_vulkan,
@@ -182,6 +186,7 @@ fn debug_header(settings: &AppSettings) -> String {
         "LLauncher {version}\n\
          OS: {os}\n\
          GPU: {gpu}\n\
+         Server: {server}\n\
          Game version: {game_version}\n\
          Flags: run_as_admin={admin} discord_rpc={discord} on_launch={on_launch}",
         version = env!("CARGO_PKG_VERSION"),
@@ -195,10 +200,11 @@ fn debug_header(settings: &AppSettings) -> String {
         } else {
             gpu
         },
-        game_version = if settings.installed_version.is_empty() {
+        server = settings.server,
+        game_version = if settings.active_installed_version().is_empty() {
             "not installed"
         } else {
-            &settings.installed_version
+            settings.active_installed_version()
         },
         admin = settings.windows_run_as_admin,
         discord = settings.use_discord_rpc,

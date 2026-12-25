@@ -69,7 +69,9 @@ fn requirements(parts: Vec<(PathBuf, u64)>) -> Vec<DiskRequirement> {
 #[specta::specta]
 pub async fn get_install_plan(state: tauri::State<'_, AppState>) -> Result<InstallPlan, AppError> {
     let settings = state.settings.lock().await.clone();
-    let info = crate::api::client::get_latest_game_version(&state.http_client, "").await?;
+    let info =
+        crate::api::client::get_latest_game_version(&state.http_client, &settings.server, "")
+            .await?;
     let download_bytes: u64 = info
         .pkg
         .packs
@@ -88,6 +90,8 @@ pub async fn get_install_plan(state: tauri::State<'_, AppState>) -> Result<Insta
         Err(_) => None,
     };
     let packs = info.pkg.packs;
+    let game_dir = settings.active_game_dir();
+    let download_dir = settings.active_download_dir();
     let disks = tokio::task::spawn_blocking(move || {
         let cached: u64 = packs
             .iter()
@@ -98,7 +102,7 @@ pub async fn get_install_plan(state: tauri::State<'_, AppState>) -> Result<Insta
                 }
                 let size = pack.package_size.parse::<u64>().ok()?;
                 Some(
-                    std::fs::metadata(Path::new(&settings.download_dir).join(name))
+                    std::fs::metadata(Path::new(&download_dir).join(name))
                         .ok()?
                         .len()
                         .min(size),
@@ -106,11 +110,11 @@ pub async fn get_install_plan(state: tauri::State<'_, AppState>) -> Result<Insta
             })
             .sum();
         let mut parts = vec![(
-            PathBuf::from(settings.download_dir),
+            PathBuf::from(download_dir),
             download_bytes.saturating_sub(cached),
         )];
         parts.push((
-            PathBuf::from(settings.game_dir),
+            PathBuf::from(game_dir),
             unpacked_bytes.unwrap_or(0),
         ));
         requirements(parts)

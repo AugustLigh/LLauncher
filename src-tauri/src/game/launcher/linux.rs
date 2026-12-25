@@ -111,7 +111,8 @@ fn build_env_script(settings: &AppSettings, compat_data: &Path, with_mods: bool)
     // which Wine ignores in favour of its builtin unless told otherwise. It
     // hooks the NGX loader rather than D3D11, so it rides along with a normal
     // Vulkan launch — presence in the game directory is the switch.
-    if crate::game::optiscaler::is_installed(Path::new(&settings.game_dir)) {
+    let active_dir = settings.active_game_dir();
+    if crate::game::optiscaler::is_installed(Path::new(&active_dir)) {
         dll_overrides.push("winmm=n,b");
     }
     if !dll_overrides.is_empty() {
@@ -214,7 +215,8 @@ pub fn launch_game(
     with_mods: bool,
     starter: Option<&Starter>,
 ) -> Result<LaunchedGame, AppError> {
-    let game_path = Path::new(&settings.game_dir);
+    let active_dir = settings.active_game_dir();
+    let game_path = Path::new(&active_dir);
     let exe_path = game_path.join("Endfield.exe");
 
     if !exe_path.exists() {
@@ -377,7 +379,8 @@ pub fn shutdown_wineserver(settings: &AppSettings, force: bool) {
     if !wineserver.exists() {
         return;
     }
-    let prefix = resolve_prefix_dir(settings, Path::new(&settings.game_dir)).join("pfx");
+    let active_dir = settings.active_game_dir();
+    let prefix = resolve_prefix_dir(settings, Path::new(&active_dir)).join("pfx");
     if !prefix.exists() {
         return;
     }
@@ -391,7 +394,8 @@ pub fn shutdown_wineserver(settings: &AppSettings, force: bool) {
 /// with the exact environment the game itself gets. Fire-and-forget: the tool
 /// opens its own window and the user closes it when done.
 pub fn run_prefix_tool(settings: &AppSettings, tool: &str) -> Result<(), AppError> {
-    let game_path = Path::new(&settings.game_dir);
+    let active_dir = settings.active_game_dir();
+    let game_path = Path::new(&active_dir);
 
     let proton_path = Path::new(&settings.proton_dir).join("proton");
     if !proton_path.exists() {

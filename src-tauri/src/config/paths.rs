@@ -98,12 +98,20 @@ pub fn sessions_path() -> PathBuf {
     config_dir().join("sessions.json")
 }
 
-/// Default game install directory
+/// Default game install directory (Global)
 pub fn default_game_dir() -> PathBuf {
     dirs::home_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join("Games")
         .join("ArknightsEndfield")
+}
+
+/// Default CN Official game install directory
+pub fn default_cn_game_dir() -> PathBuf {
+    dirs::home_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("Games")
+        .join("ArknightsEndfieldCN")
 }
 
 /// Default download (temp) directory

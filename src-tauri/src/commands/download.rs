@@ -7,9 +7,10 @@ async fn run_start_download(
     state: State<'_, AppState>,
 ) -> Result<(), AppError> {
     let settings = state.settings.lock().await;
-    let download_dir = settings.download_dir.clone();
-    let game_dir = settings.game_dir.clone();
-    let installed_version = settings.installed_version.clone();
+    let server = settings.server.clone();
+    let download_dir = settings.active_download_dir();
+    let game_dir = settings.active_game_dir();
+    let installed_version = settings.active_installed_version().to_string();
     let speed_limit = settings.download_speed_limit;
     let max_concurrent = settings.download_max_concurrent.clamp(1, 8);
     drop(settings);
@@ -21,6 +22,7 @@ async fn run_start_download(
         app,
         client,
         download_active,
+        &server,
         &download_dir,
         &game_dir,
         &installed_version,
@@ -34,7 +36,7 @@ async fn run_start_download(
     // window is closed or the webview dies before the event is handled, which
     // left the launcher stuck offering "Install"/"Update" on the next start.
     let mut settings = state.settings.lock().await;
-    settings.installed_version = version;
+    settings.set_active_installed_version(version);
     settings.save_async().await?;
     Ok(())
 }
@@ -60,7 +62,7 @@ pub async fn clear_download_cache(state: State<'_, AppState>) -> Result<(), AppE
         .store(false, std::sync::atomic::Ordering::SeqCst);
 
     let settings = state.settings.lock().await;
-    let download_dir = settings.download_dir.clone();
+    let download_dir = settings.active_download_dir();
     drop(settings);
 
     let path = std::path::PathBuf::from(&download_dir);
@@ -86,8 +88,9 @@ async fn run_verify_game_integrity(
     state: State<'_, AppState>,
 ) -> Result<crate::download::resources::IntegrityComplete, AppError> {
     let settings = state.settings.lock().await;
-    let game_dir = settings.game_dir.clone();
-    let installed_version = settings.installed_version.clone();
+    let server = settings.server.clone();
+    let game_dir = settings.active_game_dir();
+    let installed_version = settings.active_installed_version().to_string();
     let max_concurrent = settings.download_max_concurrent;
     drop(settings);
 
@@ -108,6 +111,7 @@ async fn run_verify_game_integrity(
         app.clone(),
         client,
         cancel_flag.clone(),
+        &server,
         game_dir,
         max_concurrent,
         "integrity".to_string(),
@@ -142,9 +146,10 @@ async fn run_start_update(
     state: State<'_, AppState>,
 ) -> Result<(), AppError> {
     let settings = state.settings.lock().await;
-    let game_dir = settings.game_dir.clone();
-    let download_dir = settings.download_dir.clone();
-    let installed_version = settings.installed_version.clone();
+    let server = settings.server.clone();
+    let game_dir = settings.active_game_dir();
+    let download_dir = settings.active_download_dir();
+    let installed_version = settings.active_installed_version().to_string();
     let speed_limit = settings.download_speed_limit;
     let max_concurrent = settings.download_max_concurrent.clamp(1, 8);
     drop(settings);
@@ -154,7 +159,7 @@ async fn run_start_update(
 
     // Decide engine vs assets: is every non-VFS file already current?
     crate::download::packindex::emit_checking(&app);
-    let version_info = crate::api::client::get_latest_game_version(&client, "").await?;
+    let version_info = crate::api::client::get_latest_game_version(&client, &server, "").await?;
     if state.transfers.cancelled("game") {
         return Err(AppError::Cancelled);
     }
@@ -181,6 +186,7 @@ async fn run_start_update(
             app.clone(),
             client,
             download_active.clone(),
+            &server,
             game_dir,
             max_concurrent,
             "update".to_string(),
@@ -192,6 +198,7 @@ async fn run_start_update(
             app.clone(),
             client,
             download_active.clone(),
+            &server,
             &download_dir,
             &game_dir,
             &installed_version,
@@ -218,7 +225,7 @@ async fn run_start_update(
                 .ok();
             }
             let mut settings = state.settings.lock().await;
-            settings.installed_version = version;
+            settings.set_active_installed_version(version);
             settings.save_async().await?;
             Ok(())
         }
@@ -242,8 +249,9 @@ async fn run_repair_game(
     // returns the complete pack list, and the worker auto-skips already-valid
     // pack files via MD5, so untouched data is not re-downloaded.
     let settings = state.settings.lock().await;
-    let download_dir = settings.download_dir.clone();
-    let game_dir = settings.game_dir.clone();
+    let server = settings.server.clone();
+    let download_dir = settings.active_download_dir();
+    let game_dir = settings.active_game_dir();
     let speed_limit = settings.download_speed_limit;
     let max_concurrent = settings.download_max_concurrent.clamp(1, 8);
     drop(settings);
@@ -255,6 +263,7 @@ async fn run_repair_game(
         app,
         client,
         download_active,
+        &server,
         &download_dir,
         &game_dir,
         "",
@@ -264,7 +273,7 @@ async fn run_repair_game(
     .await?;
 
     let mut settings = state.settings.lock().await;
-    settings.installed_version = version;
+    settings.set_active_installed_version(version);
     settings.save_async().await?;
     Ok(())
 }
@@ -276,12 +285,14 @@ pub async fn start_download(
     state: State<'_, AppState>,
 ) -> Result<(), AppError> {
     let settings = state.settings.lock().await;
+    let game_dir = settings.active_game_dir();
+    let download_dir = settings.active_download_dir();
     let id = state.transfers.begin(
         &app,
         "game",
         "install",
-        &settings.game_dir,
-        &settings.download_dir,
+        &game_dir,
+        &download_dir,
         &state.download_active,
     )?;
     drop(settings);
@@ -307,12 +318,14 @@ pub async fn start_update(
     state: State<'_, AppState>,
 ) -> Result<(), AppError> {
     let settings = state.settings.lock().await;
+    let game_dir = settings.active_game_dir();
+    let download_dir = settings.active_download_dir();
     let id = state.transfers.begin(
         &app,
         "game",
         "update",
-        &settings.game_dir,
-        &settings.download_dir,
+        &game_dir,
+        &download_dir,
         &state.download_active,
     )?;
     drop(settings);
@@ -338,12 +351,14 @@ pub async fn verify_game_integrity(
     state: State<'_, AppState>,
 ) -> Result<crate::download::resources::IntegrityComplete, AppError> {
     let settings = state.settings.lock().await;
+    let game_dir = settings.active_game_dir();
+    let download_dir = settings.active_download_dir();
     let id = state.transfers.begin(
         &app,
         "game",
         "integrity",
-        &settings.game_dir,
-        &settings.download_dir,
+        &game_dir,
+        &download_dir,
         &state.download_active,
     )?;
     drop(settings);
@@ -369,12 +384,14 @@ pub async fn repair_game(
     state: State<'_, AppState>,
 ) -> Result<(), AppError> {
     let settings = state.settings.lock().await;
+    let game_dir = settings.active_game_dir();
+    let download_dir = settings.active_download_dir();
     let id = state.transfers.begin(
         &app,
         "game",
         "repair",
-        &settings.game_dir,
-        &settings.download_dir,
+        &game_dir,
+        &download_dir,
         &state.download_active,
     )?;
     drop(settings);

@@ -56,7 +56,8 @@ pub fn launch_game(
     with_mods: bool,
     starter: Option<&Starter>,
 ) -> Result<LaunchedGame, AppError> {
-    let game_path = Path::new(&settings.game_dir);
+    let active_dir = settings.active_game_dir();
+    let game_path = Path::new(&active_dir);
     let exe_path = game_path.join("Endfield.exe");
 
     if !exe_path.exists() {
